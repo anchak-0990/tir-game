@@ -8,7 +8,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:#fff;font-family:system-ui,Arial,sans-serif;overflow:hidden;background:linear-gradient(#071a4d,#123a8f 55%,#0a1d55)}
 /* ---------- ярмаркова будка (спільна сцена) ---------- */
-.booth{position:absolute;inset:0;overflow:hidden}
+.booth{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .booth:before{content:"";position:absolute;inset:0;background:
  radial-gradient(circle at 12% 8%,rgba(255,210,80,.35),transparent 18%),
  radial-gradient(circle at 88% 6%,rgba(255,90,200,.28),transparent 16%),
@@ -50,7 +50,7 @@ button:hover{transform:scale(1.06)}button:active{transform:translateY(4px);box-s
 #best{margin-top:24px;font-size:20px;font-weight:800;background:rgba(6,20,70,.72);padding:8px 20px;border-radius:999px;border:2px solid #ffd23f}
 .backlink{position:absolute;bottom:118px;left:50%;transform:translateX(-50%);z-index:30;background:rgba(10,16,40,.88);color:#fff;text-decoration:none;font:600 14px system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.4);white-space:nowrap}
 /* ---------- гра ---------- */
-#game{display:none;width:100vw;height:100vh;height:100dvh;position:relative;cursor:none}
+#game{display:none;width:100vw;height:100vh;height:100dvh;position:relative;z-index:5;cursor:none}
 #info{position:absolute;top:100px;left:5%;right:5%;display:flex;justify-content:space-between;gap:10px;font-size:clamp(18px,3.6vw,25px);font-weight:900;z-index:10;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.8)}
 #info div{background:rgba(6,20,70,.72);border:2px solid rgba(255,210,63,.8);border-radius:999px;padding:5px 16px}
 #target{position:absolute;border-radius:50%;z-index:6;cursor:none;user-select:none;touch-action:none;
