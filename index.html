@@ -72,6 +72,8 @@ button:hover{transform:scale(1.06)}button:active{transform:translateY(4px);box-s
 #gameOver h2{font-size:clamp(40px,9vw,64px);margin:0 0 12px;text-shadow:0 4px 0 #8f0f1d,0 10px 24px rgba(0,0,0,.6)}
 #finalScore{font-size:30px;font-weight:900;margin-bottom:8px}
 #newBest{font-size:22px;font-weight:900;color:#ffd23f;margin-bottom:24px;min-height:28px}
+/* кнопка звуку: у кутку поверх навісу, не перекриває HUD (top:100px) і рекорд у меню */
+#soundButton{position:fixed;top:12px;right:12px;z-index:40;width:48px;height:48px;padding:0;font-size:22px;line-height:1;border-radius:50%;background:rgba(10,16,40,.88);color:#fff;border:2px solid rgba(255,210,63,.85);box-shadow:0 4px 14px rgba(0,0,0,.45)}
 @media(max-height:560px){.shelf{display:none}#info{top:96px}}
 </style>
 </head>
@@ -86,6 +88,8 @@ button:hover{transform:scale(1.06)}button:active{transform:translateY(4px);box-s
   <div class="shelf bottom">🦆 🦆 🦆 🦆 🦆 🦆</div>
   <div class="awning"></div><div class="lights"></div><div class="counter"></div>
 </div>
+
+<button id="soundButton" type="button" aria-label="Вимкнути звук" title="Звук">🔊</button>
 
 <div id="menu">
   <h1><span class="t">Т</span><span class="i">И</span><span class="r">Р</span></h1>
@@ -132,11 +136,81 @@ const gameOver=document.getElementById("gameOver"),finalScoreNumber=document.get
 let score=0,timeLeft=30,bestScore=Number(localStorage.getItem("clickerBest"))||0;
 let timer,animationFrame,targetX=100,targetY=180,velocityX=3,velocityY=3,targetSize=70,playing=false;
 bestScoreElement.textContent=bestScore;
+/* ---------- звук (WebAudio, без файлів) ---------- */
+const soundButton=document.getElementById("soundButton");
+let soundOn=true;
+try{soundOn=localStorage.getItem("tirSound")!=="off"}catch(e){}
+let audioCtx=null;
+function updateSoundButton(){
+  soundButton.textContent=soundOn?"🔊":"🔇";
+  soundButton.setAttribute("aria-label",soundOn?"Вимкнути звук":"Увімкнути звук");
+}
+updateSoundButton();
+/* AudioContext створюємо лише після першої взаємодії користувача */
+function ensureAudio(){
+  if(!soundOn)return null;
+  try{
+    if(!audioCtx){
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return null;
+      audioCtx=new AC();
+    }
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    return audioCtx;
+  }catch(e){return null}
+}
+function tone(freq,dur,type,vol,delay,slideTo){
+  const ctx=ensureAudio();if(!ctx)return;
+  try{
+    const t=ctx.currentTime+(delay||0);
+    const osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type=type||"sine";osc.frequency.setValueAtTime(freq,t);
+    if(slideTo)osc.frequency.exponentialRampToValueAtTime(Math.max(1,slideTo),t+dur);
+    gain.gain.setValueAtTime(vol||.15,t);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    osc.connect(gain);gain.connect(ctx.destination);
+    osc.start(t);osc.stop(t+dur+.02);
+  }catch(e){}
+}
+function noiseBurst(dur,vol,filterFreq,delay){
+  const ctx=ensureAudio();if(!ctx)return;
+  try{
+    const t=ctx.currentTime+(delay||0);
+    const len=Math.max(1,Math.floor(ctx.sampleRate*dur));
+    const buffer=ctx.createBuffer(1,len,ctx.sampleRate);
+    const data=buffer.getChannelData(0);
+    for(let i=0;i<len;i++)data[i]=(Math.random()*2-1)*(1-i/len);
+    const src=ctx.createBufferSource();src.buffer=buffer;
+    const filter=ctx.createBiquadFilter();filter.type="lowpass";
+    filter.frequency.setValueAtTime(filterFreq||1800,t);
+    filter.frequency.exponentialRampToValueAtTime(220,t+dur);
+    const gain=ctx.createGain();
+    gain.gain.setValueAtTime(vol||.25,t);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    src.connect(filter);filter.connect(gain);gain.connect(ctx.destination);
+    src.start(t);src.stop(t+dur+.02);
+  }catch(e){}
+}
+function playShot(){noiseBurst(.13,.32,2600);tone(160,.11,"square",.10,0,55)}
+function playHit(){tone(880,.16,"triangle",.20,.02);tone(1318,.22,"sine",.16,.06)}
+function playMiss(){tone(230,.28,"sawtooth",.10,.02,105);noiseBurst(.16,.07,700,.02)}
+function playStart(){[523,659,784].forEach((f,i)=>tone(f,.16,"triangle",.17,i*.11))}
+function playEnd(){[784,659,523].forEach((f,i)=>tone(f,.24,"triangle",.17,i*.17))}
+function playRecord(){[523,659,784,1046,1318].forEach((f,i)=>tone(f,.26,"triangle",.18,.55+i*.12))}
+function playClick(){tone(620,.07,"triangle",.13,0,820)}
+soundButton.addEventListener("click",e=>{
+  e.stopPropagation();
+  soundOn=!soundOn;
+  try{localStorage.setItem("tirSound",soundOn?"on":"off")}catch(err){}
+  updateSoundButton();
+  if(soundOn)playClick();
+});
 /* межі польоту мішені: всередині будки, під HUD, над прилавком */
 function bounds(){return{minX:innerWidth*.04,maxX:innerWidth*.96-targetSize,minY:150,maxY:innerHeight-120-targetSize}}
 function placeRandom(){const b=bounds();targetX=b.minX+Math.random()*Math.max(1,b.maxX-b.minX);targetY=b.minY+Math.random()*Math.max(1,b.maxY-b.minY);moveTarget()}
 function moveTarget(){target.style.left=targetX+"px";target.style.top=targetY+"px"}
 function startGame(){
+  playStart();
   menu.style.display="none";game.style.display="block";gameOver.style.display="none";
   score=0;timeLeft=30;targetSize=70;playing=true;
   scoreElement.textContent=score;timeElement.textContent=timeLeft.toFixed(1);
@@ -166,6 +240,7 @@ function effects(x,y,hit){
 target.addEventListener("pointerdown",e=>{
   if(!playing||timeLeft<=0)return;
   e.stopPropagation();score++;scoreElement.textContent=score;
+  playShot();playHit();
   effects(e.clientX,e.clientY,true);
   targetSize=Math.max(25,70-score*1.5);
   target.style.width=targetSize+"px";target.style.height=targetSize+"px";
@@ -174,6 +249,7 @@ target.addEventListener("pointerdown",e=>{
 game.addEventListener("pointerdown",e=>{
   if(!playing||timeLeft<=0||e.target===target)return;
   timeLeft=Math.max(0,timeLeft-.5);timeElement.textContent=timeLeft.toFixed(1);
+  playShot();playMiss();
   effects(e.clientX,e.clientY,false);
   if(timeLeft<=0)endGame();
 });
@@ -187,14 +263,15 @@ function endGame(){
   if(!playing)return;playing=false;
   clearInterval(timer);cancelAnimationFrame(animationFrame);
   crosshair.style.display="none";target.style.display="none";
-  if(score>bestScore){bestScore=score;localStorage.setItem("clickerBest",bestScore);bestScoreElement.textContent=bestScore;newBest.textContent="🏆 Новий рекорд!"}
+  playEnd();
+  if(score>bestScore){bestScore=score;localStorage.setItem("clickerBest",bestScore);bestScoreElement.textContent=bestScore;newBest.textContent="🏆 Новий рекорд!";playRecord()}
   else newBest.textContent="🏆 Рекорд: "+bestScore;
   finalScoreNumber.textContent=score;gameOver.style.display="flex";
 }
 function goToMenu(){playing=false;clearInterval(timer);cancelAnimationFrame(animationFrame);game.style.display="none";menu.style.display="flex";gameOver.style.display="none"}
 startButton.addEventListener("click",startGame);
 playAgain.addEventListener("click",startGame);
-menuButton.addEventListener("click",goToMenu);
+menuButton.addEventListener("click",()=>{playClick();goToMenu()});
 </script>
 </body>
 </html>
