@@ -74,7 +74,35 @@ button:hover{transform:scale(1.06)}button:active{transform:translateY(4px);box-s
 #newBest{font-size:22px;font-weight:900;color:#ffd23f;margin-bottom:24px;min-height:28px}
 /* кнопка звуку: у кутку поверх навісу, не перекриває HUD (top:100px) і рекорд у меню */
 #soundButton{position:fixed;top:12px;right:12px;z-index:40;width:48px;height:48px;padding:0;font-size:22px;line-height:1;border-radius:50%;background:rgba(10,16,40,.88);color:#fff;border:2px solid rgba(255,210,63,.85);box-shadow:0 4px 14px rgba(0,0,0,.45)}
-@media(max-height:560px){.shelf{display:none}#info{top:96px}}
+/* Телефон: декоративні мішені на стіні ховаємо, щоб не плутати зі справжньою
+   і не перекривати зону її польоту. */
+@media(max-width:600px),(max-height:560px){.deco-target{display:none}}
+/* Низький екран (телефон горизонтально): навіс, прилавок і гвинтівка стиснуті
+   до країв, полиці сховані — мішені лишається смуга між HUD і гвинтівкою
+   (межі в bounds() відповідають цим розмірам). */
+@media(max-height:560px){
+.shelf{display:none}
+.awning{height:44px}
+.lights{top:38px;height:16px;background-size:96px 16px}
+.wall{top:54px;bottom:56px}
+.counter{height:56px}
+.counter:before{top:4px;font-size:24px}
+.counter:after{height:16px}
+#info{top:58px;font-size:18px}
+#info div{padding:4px 14px}
+#rifle{left:-10px;bottom:6px;width:min(30vw,240px)}
+#soundButton{top:6px;right:8px;width:42px;height:42px}
+#menu{padding:54px 16px 64px}
+h1{font-size:64px}
+.subtitle{margin:8px 0 16px}
+button{padding:10px 34px;font-size:19px}
+#best{margin-top:14px;font-size:17px}
+#gameOver{padding:54px 16px 64px}
+#gameOver h2{font-size:36px;margin-bottom:6px}
+#finalScore{font-size:24px}
+#newBest{margin-bottom:14px}
+.backlink{bottom:64px}
+}
 </style>
 </head>
 <body>
@@ -205,8 +233,15 @@ soundButton.addEventListener("click",e=>{
   updateSoundButton();
   if(soundOn)playClick();
 });
-/* межі польоту мішені: всередині будки, під HUD, над прилавком */
-function bounds(){return{minX:innerWidth*.04,maxX:innerWidth*.96-targetSize,minY:150,maxY:innerHeight-120-targetSize}}
+/* межі польоту мішені: всередині будки, під HUD і верхньою полицею,
+   над нижньою полицею, прилавком і гвинтівкою — мішень завжди повністю
+   видима, декор її зону не перекриває (розміри декору — у CSS вище) */
+function bounds(){
+  const minX=innerWidth*.05,maxX=innerWidth*.95-targetSize;
+  if(innerHeight<=560)return{minX,maxX,minY:102,maxY:innerHeight-96-targetSize};
+  if(innerWidth<=600)return{minX,maxX,minY:154,maxY:innerHeight-164-targetSize};
+  return{minX,maxX,minY:172,maxY:innerHeight-176-targetSize};
+}
 function placeRandom(){const b=bounds();targetX=b.minX+Math.random()*Math.max(1,b.maxX-b.minX);targetY=b.minY+Math.random()*Math.max(1,b.maxY-b.minY);moveTarget()}
 function moveTarget(){target.style.left=targetX+"px";target.style.top=targetY+"px"}
 function startGame(){
